@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3">
+  <hashTree>
+    <TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="Groovy Scripting and Debugging Example" enabled="true">
+      <stringProp name="TestPlan.comments">Login -&gt; JSR223 PreProcessor (dynamic payload) -&gt; JSR223 PostProcessor (custom parse + error handling) -&gt; Debug Sampler (inspect vars)</stringProp>
+      <boolProp name="TestPlan.functional_mode">false</boolProp>
+      <boolProp name="TestPlan.tearDown_on_shutdown">true</boolProp>
+      <boolProp name="TestPlan.serialize_threadgroups">false</boolProp>
+      <elementProp name="TestPlan.user_defined_variables" elementType="Arguments" guiclass="ArgumentsPanel" testclass="Arguments" testname="User Defined Variables" enabled="true">
+        <collectionProp name="Arguments.arguments"/>
+      </elementProp>
+      <stringProp name="TestPlan.user_define_classpath"></stringProp>
+    </TestPlan>
+    <hashTree>
+      <ConfigTestElement guiclass="HttpDefaultsGui" testclass="ConfigTestElement" testname="HTTP Request Defaults">
+        <stringProp name="HTTPSampler.domain">reqres.in</stringProp>
+        <stringProp name="HTTPSampler.port">443</stringProp>
+        <stringProp name="HTTPSampler.protocol">https</stringProp>
+        <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="HTTPArgumentsPanel" testclass="Arguments" testname="User Defined Variables">
+          <collectionProp name="Arguments.arguments"/>
+        </elementProp>
+        <stringProp name="HTTPSampler.implementation"></stringProp>
+      </ConfigTestElement>
+      <hashTree/>
+      <HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Common Headers">
+        <collectionProp name="HeaderManager.headers">
+          <elementProp name="" elementType="Header">
+            <stringProp name="Header.name">Content-Type</stringProp>
+            <stringProp name="Header.value">application/json</stringProp>
+          </elementProp>
+          <elementProp name="" elementType="Header">
+            <stringProp name="Header.name">x-api-key</stringProp>
+            <stringProp name="Header.value">free_user_3Fr6ME2DCYaQtFDROAQuHRuaVMu</stringProp>
+          </elementProp>
+        </collectionProp>
+      </HeaderManager>
+      <hashTree/>
+      <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="Thread Group">
+        <intProp name="ThreadGroup.num_threads">1</intProp>
+        <intProp name="ThreadGroup.ramp_time">1</intProp>
+        <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
+        <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+        <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" testname="Loop Controller">
+          <stringProp name="LoopController.loops">1</stringProp>
+          <boolProp name="LoopController.continue_forever">false</boolProp>
+        </elementProp>
+      </ThreadGroup>
+      <hashTree>
+        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="1 - POST Login">
+          <stringProp name="HTTPSampler.path">/api/login</stringProp>
+          <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+          <stringProp name="HTTPSampler.method">POST</stringProp>
+          <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+          <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+          <elementProp name="HTTPsampler.Arguments" elementType="Arguments">
+            <collectionProp name="Arguments.arguments">
+              <elementProp name="" elementType="HTTPArgument">
+                <boolProp name="HTTPArgument.always_encode">false</boolProp>
+                <stringProp name="Argument.value">${loginPayload}</stringProp>
+                <stringProp name="Argument.metadata">=</stringProp>
+              </elementProp>
+            </collectionProp>
+          </elementProp>
+        </HTTPSamplerProxy>
+        <hashTree>
+          <JSR223PreProcessor guiclass="TestBeanGUI" testclass="JSR223PreProcessor" testname="JSR223 PreProcessor - Build Dynamic Payload" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="filename"></stringProp>
+            <stringProp name="cacheKey">true</stringProp>
+            <stringProp name="script">// ---- DEBUG TIP 1: log.info() writes to jmeter.log, use it to trace execution ----
+log.info(&quot;PreProcessor started for thread: &quot; + ctx.getThread().getThreadName())
+
+try {
+    // Example: generate a unique-ish payload each run (timestamp based)
+    def timestamp = new Date().format(&quot;yyyy-MM-dd&apos;T&apos;HH:mm:ss&quot;)
+    def email = &quot;eve.holt@reqres.in&quot;
+    def password = &quot;cityslicka&quot;
+
+    // Build JSON manually (could also use groovy.json.JsonBuilder for complex objects)
+    def payload = &quot;&quot;&quot;{
+  &quot;email&quot;: &quot;${email}&quot;,
+  &quot;password&quot;: &quot;${password}&quot;,
+  &quot;requestedAt&quot;: &quot;${timestamp}&quot;
+}&quot;&quot;&quot;
+
+    vars.put(&quot;loginPayload&quot;, payload)
+
+    // ---- DEBUG TIP 2: log the value you just built, don&apos;t assume it worked ----
+    log.info(&quot;Built loginPayload: &quot; + payload)
+
+} catch (Exception e) {
+    // ---- DEBUG TIP 3: always catch and log exceptions explicitly ----
+    // Groovy errors in JSR223 elements can otherwise fail silently in results
+    log.error(&quot;PreProcessor FAILED: &quot; + e.getMessage(), e)
+    vars.put(&quot;loginPayload&quot;, &quot;{}&quot;)  // fallback so the request doesn&apos;t send garbage
+}</stringProp>
+          </JSR223PreProcessor>
+          <hashTree/>
+          <JSR223PostProcessor guiclass="TestBeanGUI" testclass="JSR223PostProcessor" testname="JSR223 PostProcessor - Parse Response" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="filename"></stringProp>
+            <stringProp name="cacheKey">true</stringProp>
+            <stringProp name="script">import groovy.json.JsonSlurper
+
+log.info(&quot;PostProcessor started - response code was: &quot; + prev.getResponseCode())
+
+try {
+    def responseText = prev.getResponseDataAsString()
+
+    // ---- DEBUG TIP: dump raw response before parsing, so you can compare
+    //      what you SEE vs what your script ASSUMES the structure is ----
+    log.info(&quot;Raw response: &quot; + responseText)
+
+    def json = new JsonSlurper().parseText(responseText)
+
+    // Defensive check before accessing a field - avoids NullPointerException
+    if (json.token) {
+        vars.put(&quot;access_token&quot;, json.token)
+        log.info(&quot;Extracted access_token successfully: &quot; + json.token)
+    } else {
+        log.error(&quot;token field missing in response! Full response: &quot; + responseText)
+        vars.put(&quot;access_token&quot;, &quot;EXTRACTION_FAILED&quot;)
+    }
+
+} catch (groovy.json.JsonException je) {
+    // Response wasn&apos;t valid JSON at all (e.g., got an HTML error page instead)
+    log.error(&quot;Response was not valid JSON: &quot; + je.getMessage())
+    vars.put(&quot;access_token&quot;, &quot;INVALID_JSON&quot;)
+
+} catch (Exception e) {
+    // Catch-all - always log the full exception, not just the message,
+    // so you get a stack trace with line numbers in jmeter.log
+    log.error(&quot;Unexpected error in PostProcessor&quot;, e)
+    vars.put(&quot;access_token&quot;, &quot;UNEXPECTED_ERROR&quot;)
+}</stringProp>
+          </JSR223PostProcessor>
+          <hashTree/>
+          <ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Assert Login 200" enabled="true">
+            <collectionProp name="Asserion.test_strings">
+              <stringProp name="49586">200</stringProp>
+            </collectionProp>
+            <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+            <boolProp name="Assertion.assume_success">false</boolProp>
+            <intProp name="Assertion.test_type">8</intProp>
+            <stringProp name="Assertion.custom_message"></stringProp>
+          </ResponseAssertion>
+          <hashTree/>
+        </hashTree>
+        <DebugSampler guiclass="TestBeanGUI" testclass="DebugSampler" testname="Debug Sampler - Inspect Variables">
+          <boolProp name="displayJMeterVariables">true</boolProp>
+          <boolProp name="displayJMeterProperties">false</boolProp>
+          <boolProp name="displaySystemProperties">false</boolProp>
+        </DebugSampler>
+        <hashTree/>
+        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="2 - GET Cart">
+          <stringProp name="HTTPSampler.path">/api/users/2</stringProp>
+          <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+          <stringProp name="HTTPSampler.method">GET</stringProp>
+          <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+          <boolProp name="HTTPSampler.postBodyRaw">false</boolProp>
+          <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="HTTPArgumentsPanel" testclass="Arguments" testname="User Defined Variables">
+            <collectionProp name="Arguments.arguments"/>
+          </elementProp>
+        </HTTPSamplerProxy>
+        <hashTree>
+          <HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Auth Header">
+            <collectionProp name="HeaderManager.headers">
+              <elementProp name="" elementType="Header">
+                <stringProp name="Header.name">Authorization</stringProp>
+                <stringProp name="Header.value">Bearer ${access_token}</stringProp>
+              </elementProp>
+            </collectionProp>
+          </HeaderManager>
+          <hashTree/>
+          <JSR223Assertion guiclass="TestBeanGUI" testclass="JSR223Assertion" testname="JSR223 Assertion - Validate User ID">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="filename"></stringProp>
+            <stringProp name="cacheKey">true</stringProp>
+            <stringProp name="script">import groovy.json.JsonSlurper
+
+try {
+    def json = new JsonSlurper().parseText(prev.getResponseDataAsString())
+
+    if (json.data?.id != 2) {
+        // Manually mark this sample as failed with a custom message
+        AssertionResult.setFailure(true)
+        AssertionResult.setFailureMessage(&quot;Expected user id 2, but got: &quot; + json.data?.id)
+        log.error(&quot;Assertion failed - unexpected id: &quot; + json.data?.id)
+    } else {
+        log.info(&quot;Assertion passed - user id matches expected value&quot;)
+    }
+
+} catch (Exception e) {
+    AssertionResult.setFailure(true)
+    AssertionResult.setFailureMessage(&quot;Assertion script error: &quot; + e.getMessage())
+    log.error(&quot;JSR223 Assertion threw an exception&quot;, e)
+}</stringProp>
+          </JSR223Assertion>
+          <hashTree/>
+        </hashTree>
+      </hashTree>
+      <ResultCollector guiclass="ViewResultsFullVisualizer" testclass="ResultCollector" testname="View Results Tree">
+        <boolProp name="ResultCollector.error_logging">false</boolProp>
+        <objProp>
+          <name>saveConfig</name>
+          <value class="SampleSaveConfiguration">
+            <time>true</time>
+            <latency>true</latency>
+            <timestamp>true</timestamp>
+            <success>true</success>
+            <label>true</label>
+            <code>true</code>
+            <message>true</message>
+            <threadName>true</threadName>
+            <dataType>true</dataType>
+            <encoding>false</encoding>
+            <assertions>true</assertions>
+            <subresults>true</subresults>
+            <responseData>true</responseData>
+            <samplerData>false</samplerData>
+            <xml>false</xml>
+            <fieldNames>true</fieldNames>
+            <responseHeaders>true</responseHeaders>
+            <requestHeaders>true</requestHeaders>
+            <responseDataOnError>false</responseDataOnError>
+            <saveAssertionResultsFailureMessage>true</saveAssertionResultsFailureMessage>
+            <assertionsResultsToSave>0</assertionsResultsToSave>
+            <bytes>true</bytes>
+          </value>
+        </objProp>
+        <stringProp name="filename"></stringProp>
+      </ResultCollector>
+      <hashTree/>
+    </hashTree>
+  </hashTree>
+</jmeterTestPlan>
